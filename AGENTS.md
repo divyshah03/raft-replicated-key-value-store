@@ -19,7 +19,7 @@ Update this section as the project moves forward.
 - [ ] Stage 2: Raft (leader election, log replication, persistence). Steps from docs/raft-plan.md:
   - [x] Step 0: persisted state
   - [x] Step 1: types, config, in-memory log
-  - [ ] Step 2: transport interface, in-memory network, test harness
+  - [x] Step 2: transport interface, in-memory network, test harness
   - [ ] Step 3: leader election
   - [ ] Step 4: log replication and commit
   - [ ] Step 5: apply committed entries to the Storage interface (with request-ID dedup)
