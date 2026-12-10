@@ -137,7 +137,6 @@ func TestMemNetworkPartitionAndHeal(t *testing.T) {
 // because an RPC needs a working path for the request AND for the reply. That
 // asymmetry (one side acts on a request whose reply is lost) is a real failure
 // mode that two-way partitions never produce.
-
 func TestMemNetworkOneWayBlock(t *testing.T) {
 	net, recs := newTestNet(t)
 	net.Block("a", "b") // everything travelling from a to b is dropped
@@ -191,3 +190,47 @@ func TestMemNetworkDuplicates(t *testing.T) {
 }
 
 // With the same seed and the same sequence of calls, the same messages are lost.
+func TestMemNetworkDropsAreReproducible(t *testing.T) {
+	pattern := func(seed int64) []bool {
+		net := NewMemNetwork(seed)
+		net.Register("a", &recorder{})
+		net.Register("b", &recorder{})
+		net.SetDropRate(0.4)
+		var got []bool
+		for i := 0; i < 30; i++ {
+			_, err := vote(net, "a", "b", 5*time.Millisecond)
+			got = append(got, err == nil)
+		}
+		return got
+	}
+	equal := func(x, y []bool) bool {
+		for i := range x {
+			if x[i] != y[i] {
+				return false
+			}
+		}
+		return true
+	}
+	first := pattern(42)
+	if !equal(first, pattern(42)) {
+		t.Error("same seed gave different drop patterns")
+	}
+	if equal(first, pattern(43)) {
+		t.Error("different seeds gave identical drop patterns (very unlikely)")
+	}
+	delivered := 0
+	for _, ok := range first {
+		if ok {
+			delivered++
+		}
+	}
+	if delivered == 0 || delivered == len(first) {
+		t.Errorf("drop rate 0.4 delivered %d of %d", delivered, len(first))
+	}
+}
+
+func TestEventuallyAndConsistently(t *testing.T) {
+	n := 0
+	eventually(t, time.Second, "counter to reach 3", func() bool { n++; return n >= 3 })
+	consistently(t, 10*time.Millisecond, "true stays true", func() bool { return true })
+}
