@@ -15,8 +15,16 @@ import (
 	"time"
 )
 
+// DefaultMaxFileSize is used when Options.MaxFileSize is not set.
+const DefaultMaxFileSize = 64 << 20 // 64 MiB
+
 // Options configures a Bitcask store.
 type Options struct {
+	// MaxFileSize is the size at which the active data file is closed and a
+	// new one is started. A single record larger than this still gets written,
+	// alone in its own file.
+	MaxFileSize int64
+
 	// SyncOnWrite fsyncs after every Put/Delete. Safer, but much slower;
 	// without it a power failure can lose the most recent writes (a process
 	// crash alone cannot, because the OS still has the data).
@@ -53,6 +61,9 @@ var _ Store = (*Bitcask)(nil) // compile-time check that we satisfy Store
 // Open opens (or creates) a store in dir, rebuilding the in-memory index by
 // scanning every data file in order.
 func Open(dir string, opts Options) (*Bitcask, error) {
+	if opts.MaxFileSize <= 0 {
+		opts.MaxFileSize = DefaultMaxFileSize
+	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, err
 	}
@@ -215,10 +226,18 @@ func (b *Bitcask) Close() error {
 	return errors.Join(errs...) // Join drops nil entries
 }
 
-// append writes rec to the active file and returns where it landed.
-// Caller must hold the write lock.
+// append writes rec to the active file (rotating first if it is full) and
+// returns where it landed. Caller must hold the write lock.
 func (b *Bitcask) append(rec *record) (location, error) {
 	buf := rec.encode()
+
+	// Rotate before writing so no file exceeds MaxFileSize (except a lone
+	// oversized record). The activeSize > 0 check avoids rotating an empty file.
+	if b.activeSize > 0 && b.activeSize+int64(len(buf)) > b.opts.MaxFileSize {
+		if err := b.rotate(); err != nil {
+			return location{}, err
+		}
+	}
 
 	if _, err := b.active.Write(buf); err != nil {
 		// Undo a possible partial write so a torn record is not left in the
@@ -235,6 +254,18 @@ func (b *Bitcask) append(rec *record) (location, error) {
 	loc := location{fileID: b.activeID, offset: b.activeSize, size: uint32(len(buf))}
 	b.activeSize += int64(len(buf))
 	return loc, nil
+}
+
+// rotate seals the active file (it stays readable, never written again) and
+// starts the next one. Immutable old files are what make compaction safe later.
+func (b *Bitcask) rotate() error {
+	if err := b.active.Sync(); err != nil {
+		return err
+	}
+	if err := b.active.Close(); err != nil {
+		return err
+	}
+	return b.startNewFile(b.activeID + 1)
 }
 
 // startNewFile creates data file id and makes it the active file.
