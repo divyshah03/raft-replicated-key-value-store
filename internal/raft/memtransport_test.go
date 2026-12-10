@@ -137,3 +137,31 @@ func TestMemNetworkPartitionAndHeal(t *testing.T) {
 // because an RPC needs a working path for the request AND for the reply. That
 // asymmetry (one side acts on a request whose reply is lost) is a real failure
 // mode that two-way partitions never produce.
+
+func TestMemNetworkOneWayBlock(t *testing.T) {
+	net, recs := newTestNet(t)
+	net.Block("a", "b") // everything travelling from a to b is dropped
+
+	// a -> b: the request itself is lost, so b never sees it.
+	if _, err := vote(net, "a", "b", fast); err == nil {
+		t.Error("a->b should fail: the request path is blocked")
+	}
+	consistently(t, 20*time.Millisecond, "b receives nothing", func() bool { return recs["b"].received() == 0 })
+
+	// b -> a: the request arrives and a handles it, but a's reply has to travel
+	// a -> b, which is blocked, so b times out without ever hearing back.
+	if _, err := vote(net, "b", "a", fast); err == nil {
+		t.Error("b->a should time out: the reply path is blocked")
+	}
+	eventually(t, slow, "a to have handled the request whose reply was lost", func() bool { return recs["a"].received() == 1 })
+
+	// An unrelated pair is unaffected.
+	if _, err := vote(net, "a", "c", slow); err != nil {
+		t.Errorf("a->c: %v", err)
+	}
+
+	net.Heal()
+	if _, err := vote(net, "a", "b", slow); err != nil {
+		t.Errorf("after Heal: %v", err)
+	}
+}
