@@ -254,6 +254,93 @@ func TestCorruptionInOlderFileIsAnError(t *testing.T) {
 		t.Fatalf("Open error = %v, want errCorrupt (must not silently drop data)", err)
 	}
 }
+
+// ---- rotation ----
+
+func TestFileRotation(t *testing.T) {
+	dir := t.TempDir()
+	const maxSize = 256
+	opts := Options{MaxFileSize: maxSize}
+	s := openStore(t, dir, opts)
+
+	const n = 50
+	for i := 0; i < n; i++ {
+		mustPut(t, s, fmt.Sprintf("key-%03d", i), fmt.Sprintf("value-%03d", i))
+	}
+	mustPut(t, s, "key-000", "rewritten") // overwrite lands in a newer file than the original
+	if err := s.Delete([]byte("key-001")); err != nil {
+		t.Fatal(err)
+	}
+
+	paths := dataFilePaths(t, dir)
+	if len(paths) < 3 {
+		t.Fatalf("expected several data files, got %d", len(paths))
+	}
+	for _, p := range paths {
+		if sz := fileSize(t, p); sz > maxSize {
+			t.Errorf("%s is %d bytes, exceeds max %d", filepath.Base(p), sz, maxSize)
+		}
+	}
+
+	check := func(s *Bitcask) {
+		t.Helper()
+		mustGet(t, s, "key-000", "rewritten")
+		mustMiss(t, s, "key-001")
+		for i := 2; i < n; i++ {
+			mustGet(t, s, fmt.Sprintf("key-%03d", i), fmt.Sprintf("value-%03d", i))
+		}
+	}
+	check(s) // reads spanning many files while open
+	s.Close()
+
+	s = openStore(t, dir, opts)
+	defer s.Close()
+	check(s) // and after rebuilding the index from all files
+}
+
+func TestOversizedRecordGetsItsOwnFile(t *testing.T) {
+	dir := t.TempDir()
+	s := openStore(t, dir, Options{MaxFileSize: 64})
+	defer s.Close()
+
+	big := string(bytes.Repeat([]byte("x"), 500)) // far larger than MaxFileSize
+	mustPut(t, s, "small-1", "a")
+	mustPut(t, s, "big", big)
+	mustPut(t, s, "small-2", "b")
+
+	mustGet(t, s, "small-1", "a")
+	mustGet(t, s, "big", big)
+	mustGet(t, s, "small-2", "b")
+}
+
+// ---- concurrency ----
+
+func TestConcurrentAccess(t *testing.T) {
+	s := openStore(t, t.TempDir(), Options{MaxFileSize: 1024})
+	defer s.Close()
+
+	var wg sync.WaitGroup
+	for w := 0; w < 8; w++ {
+		wg.Add(1)
+		go func(w int) {
+			defer wg.Done()
+			for i := 0; i < 200; i++ {
+				k := []byte(fmt.Sprintf("w%d-k%d", w, i%20))
+				v := []byte(fmt.Sprintf("v%d", i))
+				if err := s.Put(k, v); err != nil {
+					t.Errorf("Put: %v", err)
+					return
+				}
+				if got, err := s.Get(k); err != nil || !bytes.Equal(got, v) {
+					t.Errorf("Get(%s) = %q, %v; want %q", k, got, err, v)
+					return
+				}
+			}
+		}(w)
+	}
+	wg.Wait()
+}
+
 // ---- file damage helpers ----
 
 func fileSize(t *testing.T, path string) int64 {
