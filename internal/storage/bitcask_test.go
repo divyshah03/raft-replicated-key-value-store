@@ -166,6 +166,94 @@ func TestDataSurvivesReopen(t *testing.T) {
 	mustPut(t, s, "after", "reopen")
 	mustGet(t, s, "after", "reopen")
 }
+
+// ---- crash recovery ----
+
+func TestCrashRecovery(t *testing.T) {
+	const n = 10
+	key := func(i int) string { return fmt.Sprintf("key-%02d", i) }
+	val := func(i int) string { return fmt.Sprintf("value-%02d", i) }
+	lastRecordSize := int64(headerSize + len(key(n-1)) + len(val(n-1)))
+
+	cases := []struct {
+		name   string
+		damage func(t *testing.T, path string)
+	}{
+		{"truncated mid-body", func(t *testing.T, path string) {
+			chopTail(t, path, lastRecordSize/2)
+		}},
+		{"truncated mid-header", func(t *testing.T, path string) {
+			chopTail(t, path, lastRecordSize-5) // only 5 bytes of the record remain
+		}},
+		{"last record is one byte short", func(t *testing.T, path string) {
+			chopTail(t, path, 1)
+		}},
+		{"flipped bit in last value", func(t *testing.T, path string) {
+			flipLastByte(t, path)
+		}},
+		{"garbage appended", func(t *testing.T, path string) {
+			appendBytes(t, path, bytes.Repeat([]byte{0xAB}, 37))
+		}},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			s := openStore(t, dir, Options{})
+			for i := 0; i < n; i++ {
+				mustPut(t, s, key(i), val(i))
+			}
+			s.Close()
+
+			path := dataFilePaths(t, dir)[0]
+			validEnd := fileSize(t, path) - lastRecordSize
+			tc.damage(t, path)
+
+			s = openStore(t, dir, Options{})
+			// Everything before the damaged record is intact.
+			for i := 0; i < n-1; i++ {
+				mustGet(t, s, key(i), val(i))
+			}
+			// The damaged record is gone ("garbage appended" damages nothing
+			// that was acknowledged, so the last key is legitimately present).
+			if tc.name != "garbage appended" {
+				mustMiss(t, s, key(n-1))
+				if got := fileSize(t, path); got != validEnd {
+					t.Errorf("file size after recovery = %d, want %d (damaged tail removed)", got, validEnd)
+				}
+			} else {
+				mustGet(t, s, key(n-1), val(n-1))
+			}
+
+			// New writes land on a clean record boundary and persist.
+			mustPut(t, s, "post-crash", "ok")
+			s.Close()
+			s = openStore(t, dir, Options{})
+			defer s.Close()
+			mustGet(t, s, "post-crash", "ok")
+			mustGet(t, s, key(0), val(0))
+		})
+	}
+}
+
+func TestCorruptionInOlderFileIsAnError(t *testing.T) {
+	dir := t.TempDir()
+	s := openStore(t, dir, Options{MaxFileSize: 128})
+	for i := 0; i < 20; i++ {
+		mustPut(t, s, fmt.Sprintf("k%02d", i), "some-value")
+	}
+	s.Close()
+
+	paths := dataFilePaths(t, dir)
+	if len(paths) < 2 {
+		t.Fatalf("need multiple files for this test, got %d", len(paths))
+	}
+	flipLastByte(t, paths[0]) // damage a sealed, non-newest file
+
+	if _, err := Open(dir, Options{MaxFileSize: 128}); !errors.Is(err, errCorrupt) {
+		t.Fatalf("Open error = %v, want errCorrupt (must not silently drop data)", err)
+	}
+}
 // ---- file damage helpers ----
 
 func fileSize(t *testing.T, path string) int64 {
