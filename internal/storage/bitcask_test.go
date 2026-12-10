@@ -21,14 +21,14 @@ func openStore(t *testing.T, dir string, opts Options) *Bitcask {
 	return b
 }
 
-func mustPut(t *testing.T, s Store, k, v string) {
+func mustPut(t *testing.T, s Storage, k, v string) {
 	t.Helper()
 	if err := s.Put([]byte(k), []byte(v)); err != nil {
 		t.Fatalf("Put(%q): %v", k, err)
 	}
 }
 
-func mustGet(t *testing.T, s Store, k, want string) {
+func mustGet(t *testing.T, s Storage, k, want string) {
 	t.Helper()
 	got, err := s.Get([]byte(k))
 	if err != nil {
@@ -39,7 +39,7 @@ func mustGet(t *testing.T, s Store, k, want string) {
 	}
 }
 
-func mustMiss(t *testing.T, s Store, k string) {
+func mustMiss(t *testing.T, s Storage, k string) {
 	t.Helper()
 	if _, err := s.Get([]byte(k)); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("Get(%q) error = %v, want ErrNotFound", k, err)

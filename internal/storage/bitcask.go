@@ -56,7 +56,7 @@ type Bitcask struct {
 	activeSize int64
 }
 
-var _ Store = (*Bitcask)(nil) // compile-time check that we satisfy Store
+var _ Storage = (*Bitcask)(nil) // compile-time check that we satisfy Storage
 
 // Open opens (or creates) a store in dir, rebuilding the in-memory index by
 // scanning every data file in order.
