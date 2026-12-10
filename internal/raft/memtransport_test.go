@@ -68,3 +68,19 @@ func TestMemNetworkDeliversRequestAndReply(t *testing.T) {
 		t.Fatalf("b did not receive the request intact: %+v", recs["b"].votes)
 	}
 }
+
+func TestMemNetworkHandlerErrorReachesCaller(t *testing.T) {
+	net, recs := newTestNet(t)
+	boom := errors.New("boom")
+	recs["b"].err = boom
+	if _, err := vote(net, "a", "b", slow); !errors.Is(err, boom) {
+		t.Fatalf("err = %v, want boom", err)
+	}
+}
+
+func TestMemNetworkUnknownNode(t *testing.T) {
+	net, _ := newTestNet(t)
+	if _, err := vote(net, "a", "nobody", slow); !errors.Is(err, ErrUnreachable) {
+		t.Fatalf("err = %v, want ErrUnreachable", err)
+	}
+}
