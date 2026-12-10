@@ -17,7 +17,9 @@ import (
 
 // Options configures a Bitcask store.
 type Options struct {
-	// SyncOnWrite fsyncs after every Put. Safer, but much slower.
+	// SyncOnWrite fsyncs after every Put/Delete. Safer, but much slower;
+	// without it a power failure can lose the most recent writes (a process
+	// crash alone cannot, because the OS still has the data).
 	SyncOnWrite bool
 }
 
@@ -173,9 +175,27 @@ func (b *Bitcask) Put(key, value []byte) error {
 	return nil
 }
 
-// Delete is not implemented yet.
+// Delete appends a tombstone and forgets the key. The old record stays on disk
+// until compaction (a later stage) rewrites the files.
 func (b *Bitcask) Delete(key []byte) error {
-	return errors.New("storage: Delete not implemented")
+	if err := validateKey(key); err != nil {
+		return err
+	}
+
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.closed {
+		return ErrClosed
+	}
+
+	if _, ok := b.index[string(key)]; !ok {
+		return nil // nothing to delete; skip writing a useless tombstone
+	}
+	if _, err := b.append(&record{timestamp: now(), key: key, tombstone: true}); err != nil {
+		return err
+	}
+	delete(b.index, string(key))
+	return nil
 }
 
 // Close syncs the active file and releases all file handles. It is idempotent.
