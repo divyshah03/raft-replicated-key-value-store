@@ -1,0 +1,19 @@
+# Binaries
+/bin/
+*.exe
+*.test
+*.out
+
+# Go tooling
+*.prof
+coverage.txt
+
+# Local data directories created by running the server
+/data/
+*.data
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+Untitled-*
