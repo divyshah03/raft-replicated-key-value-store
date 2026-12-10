@@ -274,13 +274,16 @@ func (b *Bitcask) append(rec *record) (location, error) {
 // rotate seals the active file (it stays readable, never written again) and
 // starts the next one. Immutable old files are what make compaction safe later.
 func (b *Bitcask) rotate() error {
-	if err := b.active.Sync(); err != nil {
+	old := b.active
+	if err := old.Sync(); err != nil {
 		return err
 	}
-	if err := b.active.Close(); err != nil {
+	// Create the new file before closing the old one: if this fails, the old
+	// file is still the active one and the store keeps working.
+	if err := b.startNewFile(b.activeID + 1); err != nil {
 		return err
 	}
-	return b.startNewFile(b.activeID + 1)
+	return old.Close()
 }
 
 // startNewFile creates data file id and makes it the active file.
@@ -293,6 +296,7 @@ func (b *Bitcask) startNewFile(id uint32) error {
 	r, err := os.Open(b.path(id))
 	if err != nil {
 		f.Close()
+		os.Remove(b.path(id)) // don't leave an empty file that blocks a retry (O_EXCL)
 		return err
 	}
 	b.readers[id] = r
