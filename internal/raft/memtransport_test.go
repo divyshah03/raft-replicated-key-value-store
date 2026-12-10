@@ -1,0 +1,70 @@
+package raft
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+)
+
+// recorder is a stub RPCHandler that remembers what it received.
+type recorder struct {
+	mu    sync.Mutex
+	votes []RequestVoteArgs
+	err   error
+}
+
+func (r *recorder) HandleRequestVote(a RequestVoteArgs) (RequestVoteReply, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.votes = append(r.votes, a)
+	if r.err != nil {
+		return RequestVoteReply{}, r.err
+	}
+	return RequestVoteReply{Term: a.Term, Granted: true}, nil
+}
+
+func (r *recorder) HandleAppendEntries(a AppendEntriesArgs) (AppendEntriesReply, error) {
+	return AppendEntriesReply{Term: a.Term, Success: true}, nil
+}
+
+func (r *recorder) received() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.votes)
+}
+
+// newTestNet returns a network with nodes "a", "b", "c" registered.
+func newTestNet(t *testing.T) (*MemNetwork, map[NodeID]*recorder) {
+	t.Helper()
+	net := NewMemNetwork(1)
+	recs := map[NodeID]*recorder{}
+	for _, id := range []NodeID{"a", "b", "c"} {
+		recs[id] = &recorder{}
+		net.Register(id, recs[id])
+	}
+	return net, recs
+}
+
+func vote(net *MemNetwork, from, to NodeID, timeout time.Duration) (RequestVoteReply, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	return net.Endpoint(from).RequestVote(ctx, to, RequestVoteArgs{Term: 7, CandidateID: from})
+}
+
+const (
+	slow = 2 * time.Second       // generous: for calls that should succeed
+	fast = 40 * time.Millisecond // short: for calls that should be lost
+)
+
+func TestMemNetworkDeliversRequestAndReply(t *testing.T) {
+	net, recs := newTestNet(t)
+	reply, err := vote(net, "a", "b", slow)
+	if err != nil || !reply.Granted || reply.Term != 7 {
+		t.Fatalf("reply = %+v, err = %v", reply, err)
+	}
+	if recs["b"].received() != 1 || recs["b"].votes[0].CandidateID != "a" {
+		t.Fatalf("b did not receive the request intact: %+v", recs["b"].votes)
+	}
+}
