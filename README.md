@@ -25,7 +25,7 @@ bench/             benchmarks
 
 ## Roadmap
 
-- [ ] **Stage 1: single-node Bitcask engine**: append-only log, in-memory index,
+- [x] **Stage 1: single-node Bitcask engine**: append-only log, in-memory index,
       file rotation, crash recovery using checksums
 - [ ] **Stage 2: compaction**: merge old data files, drop overwritten and deleted
       records, write hint files for faster startup
