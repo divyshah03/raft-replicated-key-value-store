@@ -12,3 +12,24 @@ type Entry struct {
 	Term    uint64
 	Command []byte // opaque to Raft; the state machine decodes it
 }
+
+// Role is what a node currently believes its job is.
+type Role int
+
+const (
+	Follower Role = iota
+	Candidate
+	Leader
+)
+
+func (r Role) String() string {
+	switch r {
+	case Follower:
+		return "follower"
+	case Candidate:
+		return "candidate"
+	case Leader:
+		return "leader"
+	}
+	return "unknown"
+}
