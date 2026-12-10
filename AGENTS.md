@@ -18,7 +18,7 @@ Update this section as the project moves forward.
 - [x] Stage 1b: compaction
 - [ ] Stage 2: Raft (leader election, log replication, persistence). Steps from docs/raft-plan.md:
   - [x] Step 0: persisted state
-  - [ ] Step 1: types, config, in-memory log
+  - [x] Step 1: types, config, in-memory log
   - [ ] Step 2: transport interface, in-memory network, test harness
   - [ ] Step 3: leader election
   - [ ] Step 4: log replication and commit
