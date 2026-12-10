@@ -139,6 +139,33 @@ func TestGetReturnsIndependentCopy(t *testing.T) {
 		t.Fatalf("got %q, want %q", got, "original")
 	}
 }
+
+// ---- persistence ----
+
+func TestDataSurvivesReopen(t *testing.T) {
+	dir := t.TempDir()
+	s := openStore(t, dir, Options{})
+	mustPut(t, s, "keep", "v1")
+	mustPut(t, s, "overwritten", "old")
+	mustPut(t, s, "overwritten", "new")
+	mustPut(t, s, "deleted", "x")
+	if err := s.Delete([]byte("deleted")); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	s = openStore(t, dir, Options{})
+	defer s.Close()
+	mustGet(t, s, "keep", "v1")
+	mustGet(t, s, "overwritten", "new")
+	mustMiss(t, s, "deleted")
+
+	// The reopened store must be writable and append to the existing file.
+	mustPut(t, s, "after", "reopen")
+	mustGet(t, s, "after", "reopen")
+}
 // ---- file damage helpers ----
 
 func fileSize(t *testing.T, path string) int64 {
