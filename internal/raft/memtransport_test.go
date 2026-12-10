@@ -165,3 +165,18 @@ func TestMemNetworkOneWayBlock(t *testing.T) {
 		t.Errorf("after Heal: %v", err)
 	}
 }
+
+func TestMemNetworkDelayPastDeadlineStillDelivers(t *testing.T) {
+	net, recs := newTestNet(t)
+	net.SetDelay(100*time.Millisecond, 100*time.Millisecond)
+
+	if _, err := vote(net, "a", "b", 10*time.Millisecond); !errors.Is(err, ErrUnreachable) {
+		t.Fatalf("err = %v, want a timeout error", err)
+	}
+	// The caller gave up, but the message was still in flight and arrives.
+	eventually(t, slow, "the delayed request to arrive", func() bool { return recs["b"].received() == 1 })
+
+	if _, err := vote(net, "a", "b", slow); err != nil {
+		t.Errorf("with a deadline longer than the delay: %v", err)
+	}
+}
