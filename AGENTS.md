@@ -15,7 +15,7 @@ LogKV is a replicated key-value store written in Go. It is a learning and portfo
 Update this section as the project moves forward.
 
 - [x] Stage 1: single-node Bitcask engine (put, get, delete, rotation, crash recovery)
-- [ ] Stage 1b: compaction
+- [x] Stage 1b: compaction
 - [ ] Stage 2: Raft (leader election, log replication, persistence)
 - [ ] Stage 2b: client API with leader redirect and request IDs
 - [ ] Stage 2c: failure tests, benchmarks, Docker Compose

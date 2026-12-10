@@ -28,13 +28,20 @@ bench/             benchmarks
 
 - [x] **Stage 1: single-node Bitcask engine**: append-only log, in-memory index,
       file rotation, crash recovery using checksums
-- [ ] **Stage 2: compaction**: merge old data files, drop overwritten and deleted
-      records, write hint files for faster startup
-- [ ] **Stage 3: network API**: expose Get/Put/Delete over HTTP or gRPC
-- [ ] **Stage 4: Raft**: leader election, log replication, 3 to 5 nodes
-- [ ] **Stage 5: LSM-tree engine** (optional): memtable, SSTables, behind the same
+- [x] **Stage 1b: compaction**: merge old data files and drop overwritten and
+      deleted records (hint files for faster startup are not implemented)
+- [ ] **Stage 2: Raft**: leader election, log replication, persistence, 3 to 5 nodes
+- [ ] **Stage 2b: client API**: leader redirect and request IDs
+- [ ] **Stage 2c: failure tests, benchmarks, Docker Compose**
+- [ ] **Stage 3: LSM-tree engine** (optional): memtable, SSTables, behind the same
       `Storage` interface
-- [ ] **Stage 6: benchmarks**: compare engines and measure replication overhead
+
+## Known limitations
+
+- `Compact` holds the write lock for its whole run, so reads and writes block
+  while it runs. It is also called manually; nothing triggers it automatically.
+- Startup scans every data file to rebuild the index (no hint files yet).
+- All keys must fit in memory, since the index holds one entry per key.
 
 ## Development
 
