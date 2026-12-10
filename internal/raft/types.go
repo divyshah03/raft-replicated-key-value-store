@@ -33,3 +33,36 @@ func (r Role) String() string {
 	}
 	return "unknown"
 }
+
+// RequestVoteArgs is sent by a candidate to ask for a vote (Figure 2).
+type RequestVoteArgs struct {
+	Term         uint64 `json:"term"`
+	CandidateID  NodeID `json:"candidate_id"`
+	LastLogIndex uint64 `json:"last_log_index"`
+	LastLogTerm  uint64 `json:"last_log_term"`
+}
+
+type RequestVoteReply struct {
+	Term    uint64 `json:"term"` // the voter's term, so a stale candidate can update itself
+	Granted bool   `json:"granted"`
+}
+
+// AppendEntriesArgs is sent by a leader to replicate entries. With no entries
+// it is a heartbeat.
+type AppendEntriesArgs struct {
+	Term         uint64  `json:"term"`
+	LeaderID     NodeID  `json:"leader_id"`
+	PrevLogIndex uint64  `json:"prev_log_index"`
+	PrevLogTerm  uint64  `json:"prev_log_term"`
+	Entries      []Entry `json:"entries"`
+	LeaderCommit uint64  `json:"leader_commit"`
+}
+
+type AppendEntriesReply struct {
+	Term    uint64 `json:"term"`
+	Success bool   `json:"success"`
+	// LastIndex is a hint for the leader when Success is false: the highest
+	// index the follower could possibly share with the leader. It lets the
+	// leader skip back in one step instead of one entry per round trip.
+	LastIndex uint64 `json:"last_index"`
+}
