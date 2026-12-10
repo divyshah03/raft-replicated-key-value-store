@@ -109,3 +109,31 @@ func TestMemNetworkDisconnect(t *testing.T) {
 		t.Fatalf("after Connect: %v", err)
 	}
 }
+
+func TestMemNetworkPartitionAndHeal(t *testing.T) {
+	net, recs := newTestNet(t)
+	net.Partition([]NodeID{"a", "b"}, []NodeID{"c"})
+
+	if _, err := vote(net, "a", "b", slow); err != nil {
+		t.Errorf("within a group: %v", err)
+	}
+	if _, err := vote(net, "a", "c", fast); err == nil {
+		t.Error("a->c crossed the partition")
+	}
+	if _, err := vote(net, "c", "a", fast); err == nil {
+		t.Error("c->a crossed the partition")
+	}
+	if recs["c"].received() != 0 || recs["a"].received() != 0 {
+		t.Error("requests were delivered across the partition")
+	}
+
+	net.Heal()
+	if _, err := vote(net, "a", "c", slow); err != nil {
+		t.Errorf("after Heal: %v", err)
+	}
+}
+
+// Blocking one direction breaks RPCs in both directions, in different ways,
+// because an RPC needs a working path for the request AND for the reply. That
+// asymmetry (one side acts on a request whose reply is lost) is a real failure
+// mode that two-way partitions never produce.
