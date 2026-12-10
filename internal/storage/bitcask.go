@@ -162,18 +162,28 @@ func (b *Bitcask) Get(key []byte) ([]byte, error) {
 		return nil, ErrNotFound
 	}
 
+	rec, _, err := b.fetch(loc)
+	if err != nil {
+		return nil, err
+	}
+	return rec.value, nil
+}
+
+// fetch reads and verifies the record at loc. It returns the decoded record
+// and its raw bytes (compaction copies the raw bytes without re-encoding).
+func (b *Bitcask) fetch(loc location) (*record, []byte, error) {
 	// One positioned read fetches the whole record. ReadAt is safe to call
 	// concurrently, which is why Get only needs the read lock.
 	buf := make([]byte, loc.size)
 	if _, err := b.readers[loc.fileID].ReadAt(buf, loc.offset); err != nil {
-		return nil, fmt.Errorf("storage: read file %d offset %d: %w", loc.fileID, loc.offset, err)
+		return nil, nil, fmt.Errorf("storage: read file %d offset %d: %w", loc.fileID, loc.offset, err)
 	}
 	// Re-verifying the checksum on every read catches bit rot after the fact.
 	rec, _, err := readRecord(bytes.NewReader(buf), int64(len(buf)))
 	if err != nil {
-		return nil, fmt.Errorf("storage: file %d offset %d: %w", loc.fileID, loc.offset, err)
+		return nil, nil, fmt.Errorf("storage: file %d offset %d: %w", loc.fileID, loc.offset, err)
 	}
-	return rec.value, nil
+	return rec, buf, nil
 }
 
 // Put stores value under key, overwriting any previous value.
