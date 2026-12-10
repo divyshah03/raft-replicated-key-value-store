@@ -84,3 +84,28 @@ func TestMemNetworkUnknownNode(t *testing.T) {
 		t.Fatalf("err = %v, want ErrUnreachable", err)
 	}
 }
+
+func TestMemNetworkDisconnect(t *testing.T) {
+	net, recs := newTestNet(t)
+	net.Disconnect("b")
+
+	// Fails immediately in both directions, and nothing is delivered.
+	start := time.Now()
+	if _, err := vote(net, "a", "b", slow); !errors.Is(err, ErrUnreachable) {
+		t.Errorf("a->b err = %v, want ErrUnreachable", err)
+	}
+	if _, err := vote(net, "b", "a", slow); !errors.Is(err, ErrUnreachable) {
+		t.Errorf("b->a err = %v, want ErrUnreachable", err)
+	}
+	if time.Since(start) > slow/2 {
+		t.Error("a disconnected node should fail fast, not wait for the timeout")
+	}
+	if recs["b"].received() != 0 || recs["a"].received() != 0 {
+		t.Error("requests were delivered across a disconnect")
+	}
+
+	net.Connect("b")
+	if _, err := vote(net, "a", "b", slow); err != nil {
+		t.Fatalf("after Connect: %v", err)
+	}
+}
