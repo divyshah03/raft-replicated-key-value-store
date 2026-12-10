@@ -180,3 +180,14 @@ func TestMemNetworkDelayPastDeadlineStillDelivers(t *testing.T) {
 		t.Errorf("with a deadline longer than the delay: %v", err)
 	}
 }
+
+func TestMemNetworkDuplicates(t *testing.T) {
+	net, recs := newTestNet(t)
+	net.SetDuplicateRate(1)
+	if _, err := vote(net, "a", "b", slow); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, slow, "the duplicate to be delivered", func() bool { return recs["b"].received() == 2 })
+}
+
+// With the same seed and the same sequence of calls, the same messages are lost.
