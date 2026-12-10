@@ -80,8 +80,9 @@ func Open(dir string, opts Options) (*Bitcask, error) {
 	}
 
 	// Replay oldest to newest so later records overwrite earlier ones.
-	for _, id := range ids {
-		if err := b.loadFile(id); err != nil {
+	for i, id := range ids {
+		newest := i == len(ids)-1
+		if err := b.loadFile(id, newest); err != nil {
 			b.closeFiles()
 			return nil, err
 		}
@@ -100,7 +101,12 @@ func Open(dir string, opts Options) (*Bitcask, error) {
 }
 
 // loadFile scans one data file and applies its records to the index.
-func (b *Bitcask) loadFile(id uint32) error {
+//
+// Damage handling: a bad record at the end of the newest file is the normal
+// footprint of a crash mid-write, so we truncate it away. A bad record in an
+// older file cannot be a torn write (we had moved on from that file), so it is
+// reported as an error rather than silently dropping data.
+func (b *Bitcask) loadFile(id uint32, newest bool) error {
 	path := b.path(id)
 	f, err := os.Open(path)
 	if err != nil {
@@ -120,6 +126,15 @@ func (b *Bitcask) loadFile(id uint32) error {
 		rec, n, err := readRecord(r, size-offset)
 		if err == io.EOF {
 			return nil // clean end of file
+		}
+		if errors.Is(err, errCorrupt) {
+			if !newest {
+				return fmt.Errorf("%s: offset %d: %w", filepath.Base(path), offset, err)
+			}
+			// Drop the damaged tail so future appends start at a valid boundary.
+			// Everything after a bad record is dropped too: with no sync markers
+			// in the format we cannot tell where the next record would begin.
+			return os.Truncate(path, offset)
 		}
 		if err != nil {
 			return err
