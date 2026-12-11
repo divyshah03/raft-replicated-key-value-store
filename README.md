@@ -1,15 +1,15 @@
-# LogKV
+# 🗄️ LogKV
 
 A replicated key-value store written in Go, built in stages to learn how real
 storage systems work. Standard library only, no third-party dependencies.
 
-- **Storage engine:** Bitcask-style. Append-only log files plus an in-memory hash index.
-- **Replication:** Raft consensus across a 3 to 5 node cluster (leader election, log
+- 💾 **Storage engine:** Bitcask-style. Append-only log files plus an in-memory hash index.
+- 🔄 **Replication:** Raft consensus across a 3 to 5 node cluster (leader election, log
   replication, persistence, restart recovery), implemented from the paper.
-- **Client API:** HTTP. Followers redirect to the leader. Every write carries a request ID,
+- 🌐 **Client API:** HTTP. Followers redirect to the leader. Every write carries a request ID,
   so a retried write is never applied twice.
 
-## Quick start
+## 🚀 Quick start
 
 ```
 docker compose up
@@ -37,7 +37,7 @@ for i in 1 2 3; do ./logkv -id n$i -listen 127.0.0.1:808$i -data ./data/n$i -pee
 From Go, use the client in `internal/api`: it follows redirects, remembers the leader, skips
 dead nodes, and retries with the same request ID.
 
-## Architecture
+## 🏗️ Architecture
 
 ```
                      clients (curl, api.Client)
@@ -73,7 +73,7 @@ Read these first: `docs/raft-plan.md` (the design and the reasons for each choic
 `internal/raft/replication.go` and `election.go` (the protocol), `internal/cluster/fsm.go`
 (dedup), `internal/storage/bitcask.go` (the engine).
 
-## Layout
+## 📁 Layout
 
 ```
 cmd/server/        the server binary (flags: -id -listen -data -peers -client-urls -no-sync)
@@ -87,7 +87,7 @@ bench/             benchmark tool and recorded results
 docs/raft-plan.md  the approved Stage 2 design
 ```
 
-## Benchmark results
+## 📊 Benchmark results
 
 Measured by `go run ./bench` on one machine (Apple M3 Pro, 11 cores, 18 GiB RAM, macOS, local SSD).
 The full output is in [`bench/results/results.md`](bench/results/results.md). Every number below
@@ -109,7 +109,7 @@ Things to know when reading the cluster numbers:
 - Run: 2026-12-10 19:10 EST
 - Go: go1.27.5, darwin/arm64, 11 CPUs
 
-### Single node storage engine (Bitcask, no Raft, no network)
+### 💿 Single node storage engine (Bitcask, no Raft, no network)
 
 One goroutine. Writes are Puts of distinct keys; reads are Gets of random existing keys. "fsync" means every Put is synced to disk before it returns.
 
@@ -120,7 +120,7 @@ One goroutine. Writes are Puts of distinct keys; reads are Gets of random existi
 | 1024 B | false | 200000 | 324193 | 781369 |
 | 1024 B | true | 2000 | 452 | 313498 |
 
-### Recovery: time to rebuild the index on open
+### ♻️ Recovery: time to rebuild the index on open
 
 Keys have 100-byte values and are all distinct. Open scans every data file and rebuilds the hash index.
 
@@ -130,7 +130,7 @@ Keys have 100-byte values and are all distinct. Open scans every data file and r
 | 100000 | 12.8 MiB | 1 | 30ms |
 | 1000000 | 127.8 MiB | 2 | 265ms |
 
-### Compaction: disk space before and after
+### 🗜️ Compaction: disk space before and after
 
 50000 keys with 1 KiB values, each written 5 times (so 4/5 of the data is dead), then 20% of the keys deleted. Data files rotate at 8 MiB.
 
@@ -138,7 +138,7 @@ Keys have 100-byte values and are all distinct. Open scans every data file and r
 |---|---|---|---|
 | 252.6 MiB | 40.4 MiB | 84% | 201ms |
 
-### Cluster write throughput and latency
+### ⚡ Cluster write throughput and latency
 
 32 concurrent clients (one `api.Client` each) PUT distinct keys with 100-byte values through the HTTP API for 8s per run, after a 1 s warm-up. Latency is the time for one PUT to be acknowledged (committed on a majority and applied on the leader). All nodes run in this one process and talk over localhost, so there is no real network latency. "fsync on" is the server default: every Raft state change is synced to disk before replying.
 
@@ -149,7 +149,7 @@ Keys have 100-byte values and are all distinct. Open scans every data file and r
 | 5 | on | 325 | 98.93ms | 125.31ms | 2602 | 0 |
 | 5 | off | 52806 | 580µs | 1.18ms | 422447 | 0 |
 
-### Failover: time to a new ready leader after killing the leader
+### 🔁 Failover: time to a new ready leader after killing the leader
 
 Default server timing: election timeout random in 500-1000 ms, heartbeat 100 ms. The timer starts when the leader's process-equivalent has stopped (its node, HTTP server and files closed) and ends when a different node reports it is leader and has applied its own no-op entry. 10 kills per cluster size; the killed node is restarted and must rejoin before the next kill.
 
@@ -159,7 +159,7 @@ Default server timing: election timeout random in 500-1000 ms, heartbeat 100 ms.
 | 5 | 10 | 552ms | 636ms | 698ms | 747ms |
 
 
-## Failure scenarios tested
+## 🧪 Failure scenarios tested
 
 All of these run on every `go test ./...` and pass with the race detector.
 
@@ -194,7 +194,7 @@ Storage (`internal/storage`): put, get, delete, overwrite, reopen, file rotation
 (never loses the newest version of a live key), and crash tests that truncate or corrupt the
 last record.
 
-## Known limitations
+## ⚠️ Known limitations
 
 - **Fixed membership.** The node list is set at startup. There are no membership changes.
 - **No log compaction or snapshots in Raft.** The Raft log grows forever. Restart replays the
@@ -214,7 +214,7 @@ last record.
 - **Benchmarks run on one machine** with all nodes in one process over localhost, so they say
   nothing about real network latency.
 
-## Development
+## 🛠️ Development
 
 ```
 go build ./...
