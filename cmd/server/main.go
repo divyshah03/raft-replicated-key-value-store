@@ -2,6 +2,9 @@
 //
 //	server -id node1 -listen :8080 -data ./data/node1 \
 //	       -peers node1=http://node1:8080,node2=http://node2:8080,node3=http://node3:8080
+//
+// Add -client-urls (same format as -peers) when clients reach the nodes at
+// different addresses than the nodes use among themselves.
 package main
 
 import (
@@ -31,6 +34,7 @@ func run(args []string) error {
 	listen := fs.String("listen", ":8080", "address to listen on for clients and for other nodes")
 	data := fs.String("data", "./data", "directory for this node's files")
 	peers := fs.String("peers", "", "all nodes, including this one: id=url,id=url,... (url is how others reach the node)")
+	clientURLs := fs.String("client-urls", "", "same format as -peers, but the URLs CLIENTS use (put in redirects). Default: same as -peers")
 	noSync := fs.Bool("no-sync", false, "skip fsync of Raft state (for benchmarks only: acknowledged writes can be lost in a power failure)")
 	electionMin := fs.Duration("election-timeout", 500*time.Millisecond, "minimum election timeout (the maximum is twice this)")
 	heartbeat := fs.Duration("heartbeat", 0, "heartbeat interval (default: a fifth of the election timeout)")
@@ -43,8 +47,14 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
+	var clientMap map[raft.NodeID]string
+	if *clientURLs != "" {
+		if clientMap, err = parsePeers(*clientURLs); err != nil {
+			return fmt.Errorf("-client-urls: %w", err)
+		}
+	}
 	node, err := cluster.Start(cluster.Config{
-		ID: raft.NodeID(*id), Peers: peerMap, DataDir: *data, ListenAddr: *listen, NoSync: *noSync,
+		ID: raft.NodeID(*id), Peers: peerMap, ClientURLs: clientMap, DataDir: *data, ListenAddr: *listen, NoSync: *noSync,
 		ElectionTimeoutMin: *electionMin, HeartbeatInterval: *heartbeat, MaxValueBytes: *maxValue,
 		Logf: log.Printf,
 	})
