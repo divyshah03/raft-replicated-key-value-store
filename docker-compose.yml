@@ -1,0 +1,44 @@
+# A 3-node LogKV cluster. Start it with:  docker compose up
+#
+# The nodes are reachable from your machine on ports 8081, 8082 and 8083.
+# Any node accepts requests; followers redirect writes to the leader, so use
+# `curl -L` (see README) or the Go client in internal/api.
+#
+# Raft state and the key-value store live in named volumes, so data survives
+# `docker compose down` (use `docker compose down -v` to wipe it).
+
+x-node: &node
+  build: .
+  restart: unless-stopped
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8080/healthz"]
+    interval: 2s
+    timeout: 2s
+    retries: 15
+
+# How the nodes reach each other (inside the Docker network).
+x-peers: &peers "node1=http://node1:8080,node2=http://node2:8080,node3=http://node3:8080"
+# How YOU reach them (the published ports); a follower puts these in its redirect to the leader.
+x-clients: &clients "node1=http://localhost:8081,node2=http://localhost:8082,node3=http://localhost:8083"
+
+services:
+  node1:
+    <<: *node
+    command: ["-id", "node1", "-listen", ":8080", "-data", "/data", "-peers", *peers, "-client-urls", *clients]
+    ports: ["8081:8080"]
+    volumes: ["node1-data:/data"]
+  node2:
+    <<: *node
+    command: ["-id", "node2", "-listen", ":8080", "-data", "/data", "-peers", *peers, "-client-urls", *clients]
+    ports: ["8082:8080"]
+    volumes: ["node2-data:/data"]
+  node3:
+    <<: *node
+    command: ["-id", "node3", "-listen", ":8080", "-data", "/data", "-peers", *peers, "-client-urls", *clients]
+    ports: ["8083:8080"]
+    volumes: ["node3-data:/data"]
+
+volumes:
+  node1-data:
+  node2-data:
+  node3-data:
