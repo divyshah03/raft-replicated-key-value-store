@@ -28,7 +28,7 @@ Update this section as the project moves forward.
   - [x] Step 8: HTTP+JSON network transport
 
 - [x] Stage 2b: client API with leader redirect and request IDs
-- [ ] Stage 2c: failure tests, benchmarks, Docker Compose
+- [x] Stage 2c: failure tests, benchmarks, Docker Compose
 - [ ] Stage 3 (optional): LSM-tree engine
 
 Only work on the current stage. Do not build ahead.
