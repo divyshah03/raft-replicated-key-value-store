@@ -1,7 +1,7 @@
 # 🗄️ LogKV
 
 A replicated key-value store written in Go, built in stages to learn how real
-storage systems work. Standard library only, no third-party dependencies.
+storage systems work. ✨ Standard library only, no third-party dependencies.
 
 - 💾 **Storage engine:** Bitcask-style. Append-only log files plus an in-memory hash index.
 - 🔄 **Replication:** Raft consensus across a 3 to 5 node cluster (leader election, log
@@ -15,7 +15,7 @@ storage systems work. Standard library only, no third-party dependencies.
 docker compose up
 ```
 
-This builds the image and starts a 3-node cluster. The nodes are on ports 8081, 8082 and
+🐳 This builds the image and starts a 3-node cluster. The nodes are on ports 8081, 8082 and
 8083. Use `curl -L` so redirects to the leader are followed; writes need a client ID and a
 request ID (a number that goes up by one for each new request from that client):
 
@@ -26,7 +26,7 @@ curl -L -X DELETE -H 'X-Client-ID: me' -H 'X-Request-ID: 3' localhost:8083/kv/gr
 curl localhost:8081/status                                                          # role, term, leader
 ```
 
-Without Docker, run three local processes:
+💻 Without Docker, run three local processes:
 
 ```
 go build -o logkv ./cmd/server
@@ -34,7 +34,7 @@ P=n1=http://127.0.0.1:8081,n2=http://127.0.0.1:8082,n3=http://127.0.0.1:8083
 for i in 1 2 3; do ./logkv -id n$i -listen 127.0.0.1:808$i -data ./data/n$i -peers $P & done
 ```
 
-From Go, use the client in `internal/api`: it follows redirects, remembers the leader, skips
+📦 From Go, use the client in `internal/api`: it follows redirects, remembers the leader, skips
 dead nodes, and retries with the same request ID.
 
 ## 🏗️ Architecture
@@ -59,55 +59,55 @@ dead nodes, and retries with the same request ID.
         └───────── node 2 ────────────┴───────── node 3
 ```
 
-- Raft's log (the shared list of commands) and the storage engine (the state machine those
+- 🧩 Raft's log (the shared list of commands) and the storage engine (the state machine those
   commands are applied to) are separate. Raft never depends on a specific engine: it hands
   committed commands to a `StateMachine` interface, and `internal/cluster` adapts that to
   the `Storage` interface.
-- Only the leader accepts requests. Reads also go through the log, which makes them
+- 👑 Only the leader accepts requests. Reads also go through the log, which makes them
   linearizable at the cost of a log entry per read.
-- A request ID is decided at apply time, inside the state machine, so every replica makes
+- 🆔 A request ID is decided at apply time, inside the state machine, so every replica makes
   the same decision. The dedup table is rebuilt by replaying the log on restart.
-- Raft state (term, vote, log) is fsynced before replying to any RPC that depends on it.
+- 🔒 Raft state (term, vote, log) is fsynced before replying to any RPC that depends on it.
 
-Read these first: `docs/raft-plan.md` (the design and the reasons for each choice),
+📚 Read these first: `docs/raft-plan.md` (the design and the reasons for each choice),
 `internal/raft/replication.go` and `election.go` (the protocol), `internal/cluster/fsm.go`
 (dedup), `internal/storage/bitcask.go` (the engine).
 
 ## 📁 Layout
 
 ```
-cmd/server/        the server binary (flags: -id -listen -data -peers -client-urls -no-sync)
-internal/storage/  Storage interface and the Bitcask engine (with compaction)
-internal/raft/     Raft consensus, persistence, in-memory test network
-internal/raft/nettransport/  Raft RPCs over HTTP+JSON
-internal/api/      client-facing HTTP handler and the Go client
-internal/cluster/  wiring: Raft + FSM + Bitcask + HTTP server, request-ID dedup
-test/              failure tests on real nodes (kills, partitions, restarts)
-bench/             benchmark tool and recorded results
-docs/raft-plan.md  the approved Stage 2 design
+cmd/server/        🖥️  the server binary (flags: -id -listen -data -peers -client-urls -no-sync)
+internal/storage/  💾  Storage interface and the Bitcask engine (with compaction)
+internal/raft/     🗳️  Raft consensus, persistence, in-memory test network
+internal/raft/nettransport/  🌍  Raft RPCs over HTTP+JSON
+internal/api/      🔌  client-facing HTTP handler and the Go client
+internal/cluster/  🧵  wiring: Raft + FSM + Bitcask + HTTP server, request-ID dedup
+test/              🧪  failure tests on real nodes (kills, partitions, restarts)
+bench/             📈  benchmark tool and recorded results
+docs/raft-plan.md  📝  the approved Stage 2 design
 ```
 
 ## 📊 Benchmark results
 
-Measured by `go run ./bench` on one machine (Apple M3 Pro, 11 cores, 18 GiB RAM, macOS, local SSD).
-The full output is in [`bench/results/results.md`](bench/results/results.md). Every number below
+⏱️ Measured by `go run ./bench` on one machine (Apple M3 Pro, 11 cores, 18 GiB RAM, macOS, local SSD).
+The full output is in [`bench/results/results.md`](bench/results/results.md). ✅ Every number below
 was measured by that run; nothing is estimated. A single run was recorded, so treat small
 differences as noise.
 
-Things to know when reading the cluster numbers:
+💡 Things to know when reading the cluster numbers:
 
-- **fsync on is the default and is the honest durability number.** Go's `File.Sync` on macOS asks
+- 🛡️ **fsync on is the default and is the honest durability number.** Go's `File.Sync` on macOS asks
   the drive for a full flush, which takes about 2 to 3 ms. Raft state is synced once per
   write and there is no group commit, so throughput is roughly one write per sync (about 330 writes/sec).
   The single-node storage rows with fsync show the same ceiling.
-- **fsync off** shows what the code itself costs (HTTP, JSON, Raft, Bitcask). It is not safe against power loss.
-- All nodes share one machine and one process, and talk over localhost, so a real network
+- ⚙️ **fsync off** shows what the code itself costs (HTTP, JSON, Raft, Bitcask). It is not safe against power loss.
+- 🖥️ All nodes share one machine and one process, and talk over localhost, so a real network
   would add latency, and nodes sharing CPU and disk makes 5 nodes look slower than they would on 5 machines.
-- Failover time is dominated by the election timeout (500 to 1000 ms by default), so it can be
+- ⏱️ Failover time is dominated by the election timeout (500 to 1000 ms by default), so it can be
   lowered with `-election-timeout`, at the risk of spurious elections on a slow network.
 
-- Run: 2026-12-10 19:10 EST
-- Go: go1.27.5, darwin/arm64, 11 CPUs
+- 📅 Run: 2026-12-10 19:10 EST
+- 🐹 Go: go1.27.5, darwin/arm64, 11 CPUs
 
 ### 💿 Single node storage engine (Bitcask, no Raft, no network)
 
@@ -161,36 +161,36 @@ Default server timing: election timeout random in 500-1000 ms, heartbeat 100 ms.
 
 ## 🧪 Failure scenarios tested
 
-All of these run on every `go test ./...` and pass with the race detector.
+✅ All of these run on every `go test ./...` and pass with the race detector.
 
-Raft, on an in-process network with fault injection (`internal/raft`):
+🗳️ **Raft**, on an in-process network with fault injection (`internal/raft`):
 
-- Leader crash and re-election in a higher term; a stable cluster does not re-elect.
-- Minority leader cannot commit; majority keeps committing; a healed old leader steps down.
-- Divergent logs from the Raft paper's Figure 7 are repaired; an entry from an old term is
+- 💥 Leader crash and re-election in a higher term; a stable cluster does not re-elect.
+- 👑 Minority leader cannot commit; majority keeps committing; a healed old leader steps down.
+- 📜 Divergent logs from the Raft paper's Figure 7 are repaired; an entry from an old term is
   never committed by counting replicas (Figure 8).
-- Delayed, duplicated and dropped messages.
-- Full-cluster restart, follower and leader restarts, majority-only and minority-only
+- 📨 Delayed, duplicated and dropped messages.
+- ♻️ Full-cluster restart, follower and leader restarts, majority-only and minority-only
   restarts: the term never goes backwards and no committed entry is lost.
-- A torn write at the end of the Raft log or the storage file is detected by its checksum
+- 🩹 A torn write at the end of the Raft log or the storage file is detected by its checksum
   and discarded.
-- A seeded chaos test (random crashes, restarts, partitions, delay, drops, duplicates, a
+- 🎲 A seeded chaos test (random crashes, restarts, partitions, delay, drops, duplicates, a
   concurrent writer) with a continuous invariant checker: election safety, log matching,
   leader completeness, state machine safety, and every acknowledged write present exactly once.
 
-Whole cluster, real nodes over HTTP with real files (`test/`, `internal/cluster`):
+🌐 **Whole cluster**, real nodes over HTTP with real files (`test/`, `internal/cluster`):
 
-- Leader killed while a client is writing: no acknowledged write is lost, and the old leader
+- ☠️ Leader killed while a client is writing: no acknowledged write is lost, and the old leader
   catches up when it returns. Repeated three times in a row.
-- Isolated leader: it cannot acknowledge a write, and the write it accepted but could not
+- 🚧 Isolated leader: it cannot acknowledge a write, and the write it accepted but could not
   commit is gone from every node after the partition heals.
-- A 5-node cluster split 2 vs 3: the minority side cannot write, the majority can.
-- A follower cut off for 25 writes catches up after healing.
-- Full-cluster restart after a leader crash keeps every acknowledged write.
-- A retried request with the same client and request ID, sent to a new leader, is applied once.
-- No quorum means no answer (not a wrong answer) for reads and writes.
+- ✂️ A 5-node cluster split 2 vs 3: the minority side cannot write, the majority can.
+- 🏃 A follower cut off for 25 writes catches up after healing.
+- ♻️ Full-cluster restart after a leader crash keeps every acknowledged write.
+- 🔁 A retried request with the same client and request ID, sent to a new leader, is applied once.
+- 🚫 No quorum means no answer (not a wrong answer) for reads and writes.
 
-Storage (`internal/storage`): put, get, delete, overwrite, reopen, file rotation, compaction
+💾 **Storage** (`internal/storage`): put, get, delete, overwrite, reopen, file rotation, compaction
 (never loses the newest version of a live key), and crash tests that truncate or corrupt the
 last record.
 
