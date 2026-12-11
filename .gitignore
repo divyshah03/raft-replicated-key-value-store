@@ -26,3 +26,11 @@ coverage.txt
 .idea/
 .vscode/
 Untitled-*
+
+# Local agent notes — do not track
+AGENTS.md
+Agents.md
+PROGRESS.md
+Progress.md
+docs/PROGRESS.md
+docs/Progress.md
