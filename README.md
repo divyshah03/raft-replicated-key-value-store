@@ -224,12 +224,3 @@ go run ./bench            # full benchmark run (takes a few minutes)
 go run ./bench -quick     # fast sanity check, sizes reduced
 LOGKV_CHAOS_SEEDS=50 LOGKV_CHAOS_SECONDS=10 go test -race -run TestChaos ./internal/raft/   # long chaos soak
 ```
-
-## Roadmap
-
-- [x] Stage 1: single-node Bitcask engine
-- [x] Stage 1b: compaction
-- [x] Stage 2: Raft (election, replication, persistence, restart recovery, fault injection, HTTP transport)
-- [x] Stage 2b: client API with leader redirect and request IDs
-- [x] Stage 2c: failure tests, benchmarks, Docker Compose
-- [ ] Stage 3 (optional): LSM-tree engine behind the same `Storage` interface
