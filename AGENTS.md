@@ -20,12 +20,13 @@ Update this section as the project moves forward.
   - [x] Step 0: persisted state
   - [x] Step 1: types, config, in-memory log
   - [x] Step 2: transport interface, in-memory network, test harness
-  - [ ] Step 3: leader election
+  - [x] Step 3: leader election
   - [ ] Step 4: log replication and commit
   - [ ] Step 5: apply committed entries to the Storage interface (with request-ID dedup)
   - [ ] Step 6: restart recovery
   - [ ] Step 7: randomized fault injection and invariant checks
   - [ ] Step 8: HTTP+JSON network transport
+
 - [ ] Stage 2b: client API with leader redirect and request IDs
 - [ ] Stage 2c: failure tests, benchmarks, Docker Compose
 - [ ] Stage 3 (optional): LSM-tree engine
