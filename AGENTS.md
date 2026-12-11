@@ -16,7 +16,7 @@ Update this section as the project moves forward.
 
 - [x] Stage 1: single-node Bitcask engine (put, get, delete, rotation, crash recovery)
 - [x] Stage 1b: compaction
-- [ ] Stage 2: Raft (leader election, log replication, persistence). Steps from docs/raft-plan.md:
+- [x] Stage 2: Raft (leader election, log replication, persistence). Steps from docs/raft-plan.md:
   - [x] Step 0: persisted state
   - [x] Step 1: types, config, in-memory log
   - [x] Step 2: transport interface, in-memory network, test harness
@@ -25,7 +25,7 @@ Update this section as the project moves forward.
   - [x] Step 5: apply committed entries to the Storage interface (with request-ID dedup)
   - [x] Step 6: restart recovery
   - [x] Step 7: randomized fault injection and invariant checks
-  - [ ] Step 8: HTTP+JSON network transport
+  - [x] Step 8: HTTP+JSON network transport
 
 - [ ] Stage 2b: client API with leader redirect and request IDs
 - [ ] Stage 2c: failure tests, benchmarks, Docker Compose
