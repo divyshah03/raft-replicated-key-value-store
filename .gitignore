@@ -17,3 +17,10 @@ coverage.txt
 .idea/
 .vscode/
 Untitled-*
+
+# Local-only agent / session notes (not for GitHub)
+AGENTS.md
+Agents.md
+PROGRESS.md
+Progress.md
+test/.gitkeep
