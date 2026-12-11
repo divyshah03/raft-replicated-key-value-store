@@ -22,7 +22,7 @@ Update this section as the project moves forward.
   - [x] Step 2: transport interface, in-memory network, test harness
   - [x] Step 3: leader election
   - [x] Step 4: log replication and commit
-  - [ ] Step 5: apply committed entries to the Storage interface (with request-ID dedup)
+  - [x] Step 5: apply committed entries to the Storage interface (with request-ID dedup)
   - [ ] Step 6: restart recovery
   - [ ] Step 7: randomized fault injection and invariant checks
   - [ ] Step 8: HTTP+JSON network transport
