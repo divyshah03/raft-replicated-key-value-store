@@ -27,6 +27,12 @@ type Config struct {
 	// and clients use to reach it, such as "http://node2:8080".
 	Peers map[raft.NodeID]string
 
+	// ClientURLs maps node ids to the URLs CLIENTS should use, which a follower
+	// puts in its redirect to the leader. It defaults to Peers. They differ when
+	// nodes reach each other by one name (a container network, say) but clients
+	// reach them by another (a published port on localhost).
+	ClientURLs map[raft.NodeID]string
+
 	// DataDir holds this node's files: DataDir/raft (term, vote, log) and
 	// DataDir/kv (the Bitcask store).
 	DataDir string
@@ -69,6 +75,9 @@ func (c *Config) withDefaults() {
 	}
 	if c.RPCTimeout == 0 {
 		c.RPCTimeout = c.ElectionTimeoutMin / 2
+	}
+	if c.ClientURLs == nil {
+		c.ClientURLs = c.Peers
 	}
 	if c.Logf == nil {
 		c.Logf = func(string, ...any) {}
@@ -159,7 +168,7 @@ func Start(cfg Config) (*Node, error) {
 
 	raftHandler := nettransport.Handler(node, 0)
 	apiHandler := api.NewHandler(api.Config{
-		Backend: &service{node: node}, PeerURLs: cfg.Peers,
+		Backend: &service{node: node}, PeerURLs: cfg.ClientURLs,
 		MaxValueBytes: cfg.MaxValueBytes, RequestTimeout: cfg.RequestTimeout,
 	})
 	// The Raft RPCs and the client API share one port. There is no authentication,
