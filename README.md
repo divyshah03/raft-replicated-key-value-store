@@ -194,6 +194,26 @@ Default server timing: election timeout random in 500-1000 ms, heartbeat 100 ms.
 (never loses the newest version of a live key), and crash tests that truncate or corrupt the
 last record.
 
+## ⚠️ Known limitations
+
+- **Fixed membership.** The node list is set at startup. There are no membership changes.
+- **No log compaction or snapshots in Raft.** The Raft log grows forever. Restart replays the
+  whole committed log into the store, which re-appends every committed write to the Bitcask
+  files, so the store's files also grow with each restart until `Compact` is run.
+- **Every read is a log entry.** Reads are linearizable but cost as much as a write.
+  (ReadIndex or leader leases would fix this.)
+- **No session expiry.** The dedup table keeps one entry per client ID forever. A client ID
+  should be stable for the life of one client; a client may have one request in flight.
+- **Writes are fsynced one at a time.** There is no group commit, so with fsync on, write
+  throughput is bounded by how fast the disk can sync (see the results table).
+- **No authentication or encryption.** Raft RPCs and client requests share one port. Keep
+  it on a trusted network.
+- **Bitcask limits.** `Compact` holds the write lock for its whole run and is only run by
+  hand. Startup scans every data file (no hint files). All keys must fit in memory.
+- **Values up to 1 MiB** through the API (configurable with `-max-value-bytes`).
+- **Benchmarks run on one machine** with all nodes in one process over localhost, so they say
+  nothing about real network latency.
+
 ## 🛠️ Development
 
 ```
