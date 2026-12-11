@@ -1,5 +1,7 @@
-# Binaries
+# Binaries (the README builds ./logkv; docker/make may build ./server)
 /bin/
+/logkv
+/server
 *.exe
 *.test
 *.out
@@ -11,6 +13,13 @@ coverage.txt
 # Local data directories created by running the server
 /data/
 *.data
+
+# Logs and local environment / secrets
+*.log
+.env
+.env.*
+*.pem
+*.key
 
 # OS / editor
 .DS_Store
