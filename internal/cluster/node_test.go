@@ -373,3 +373,49 @@ func TestStartValidatesConfig(t *testing.T) {
 func stringsReader(s string) *strings.Reader { return strings.NewReader(s) }
 
 func asAPIError(err error, target **api.APIError) bool { return errors.As(err, target) }
+
+// With ClientURLs set, a follower's redirect points clients at the public
+// address, not at the address nodes use among themselves.
+func TestRedirectUsesClientURLsWhenConfigured(t *testing.T) {
+	c := newHTTPCluster(t, 3)
+	leader := c.waitLeader()
+	var follower raft.NodeID
+	for _, id := range c.ids {
+		if id != leader {
+			follower = id
+		}
+	}
+	// Restart the follower with a client-facing URL map that differs from Peers.
+	public := map[raft.NodeID]string{}
+	for id := range c.peers {
+		public[id] = "http://public-" + string(id) + ".example:443"
+	}
+	c.stop(follower)
+	ln, err := net.Listen("tcp", c.addrs[follower])
+	if err != nil {
+		t.Fatal(err)
+	}
+	node, err := Start(Config{
+		ID: follower, Peers: c.peers, ClientURLs: public, DataDir: c.dirs[follower], Listener: ln, NoSync: true,
+		ElectionTimeoutMin: 150 * time.Millisecond, ElectionTimeoutMax: 300 * time.Millisecond,
+		HeartbeatInterval: 30 * time.Millisecond, RPCTimeout: 100 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.nodes[follower] = node
+	eventually(t, "follower learns the leader", func() bool { return node.Raft().Status().Leader != "" })
+
+	req, _ := http.NewRequest("PUT", c.peers[follower]+"/kv/k", nil)
+	req.Header.Set(api.HeaderClientID, "x")
+	req.Header.Set(api.HeaderRequestID, "1")
+	resp, err := (&http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	want := public[node.Raft().Status().Leader] + "/kv/k"
+	if resp.StatusCode != http.StatusTemporaryRedirect || resp.Header.Get("Location") != want {
+		t.Fatalf("status %d Location %q, want 307 to %q", resp.StatusCode, resp.Header.Get("Location"), want)
+	}
+}
