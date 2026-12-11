@@ -349,7 +349,8 @@ repeated.
 - Entries are applied only after they are committed, exactly once per run, in index order.
 - **State Machine Safety invariant:** for every index, no two nodes ever apply different commands.
 - Failover mid-workload: writes proposed before and after a leader crash all end up applied.
-- The no-op entries are skipped by the state machine adapter.
+- The no-op entries are skipped by Raft itself when applying (changed during Step 5: the adapter never sees them, so every
+  `StateMachine` implementation is spared that rule; Raft still advances `lastApplied` past them).
 - Command codec round-trips `clientID`, `seq`, op, and arbitrary keys and values (empty value, binary bytes).
 - **Dedup:** a command with the same `clientID` and `seq` appended to the log twice is applied once on every
   node, and the second occurrence returns the saved result. A later `seq` from the same client is applied.
@@ -486,6 +487,19 @@ repeated.
    no fixed sleeps to wait for events.
 4. **Reads:** go through the log (Stage 2b).
 5. **Fsync:** on by default. A `NoSync` option exists for tests and benchmarks only, and must never be the default.
+
+## Decisions made while building Stages 2b and 2c
+
+- **Client redirects use a separate URL map.** A follower's 307 points at `ClientURLs[leader]`, which defaults to the peer
+  URLs. They differ in Docker Compose, where nodes reach each other as `http://node2:8080` (a name that only resolves inside
+  the compose network) but clients reach them at `http://localhost:8082`. Without the split, `curl -L` from the host would be
+  redirected to an address it cannot resolve.
+- **One HTTP port per node** serves both `/raft/*` (peer RPCs) and `/kv/*` (clients). Simple to deploy; the cost is that there is
+  no authentication, so the port must sit on a trusted network (listed under known limitations).
+- **Clients run one operation at a time.** The cluster keeps only the latest request per client id (a session table of size one
+  per client), so a client may not have two requests in flight. `api.Client` enforces this with a mutex; for parallelism use one
+  client per goroutine. This is the standard Raft client-session design, minus session expiry (out of scope, see section 7).
+- **Reads go through the log**, as decided in section 8, so every GET costs a replicated log entry.
 
 ## 9. Step numbering note
 
