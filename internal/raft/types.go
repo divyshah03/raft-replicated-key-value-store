@@ -8,9 +8,9 @@ type NodeID string
 // Entry is one slot of the replicated log. Index starts at 1 (index 0 is the
 // "before the first entry" position used by Raft's consistency check).
 type Entry struct {
-	Index   uint64
-	Term    uint64
-	Command []byte // opaque to Raft; the state machine decodes it
+	Index   uint64 `json:"index"`
+	Term    uint64 `json:"term"`
+	Command []byte `json:"command"` // opaque to Raft; the state machine decodes it (base64 in JSON)
 }
 
 // Role is what a node currently believes its job is.
